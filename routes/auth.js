@@ -1,18 +1,18 @@
 const express = require("express");
-const User = require("../models/User");
 const router = express.Router();
-const { body, validationResult } = require("express-validator");
+const User = require("../models/User");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const fetchuser = require("../middleware/fetchuser");
+const { body, validationResult } = require("express-validator");
 
 const JWT_SECRET = "sameerisagood$oy";
 
-// ROUTE 1: Create a new user using POST "/api/auth/createuser"
+// CREATE USER
 router.post(
   "/createuser",
   [
-    body("name", "Enter a valid name (min 3 chars)").isLength({ min: 3 }),
+    body("name", "Name must be at least 3 characters").isLength({ min: 3 }),
     body("email", "Enter a valid email").isEmail(),
     body("password", "Password must be at least 5 characters").isLength({
       min: 5,
@@ -20,7 +20,6 @@ router.post(
   ],
   async (req, res) => {
     let success = false;
-
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
       return res.status(400).json({ success, errors: errors.array() });
@@ -47,13 +46,13 @@ router.post(
       success = true;
       res.json({ success, authtoken });
     } catch (err) {
-      console.error("Internal Server Error:", err);
+      console.error("Error in /createuser:", err); // ✅ Debug
       res.status(500).json({ error: "Internal Server Error" });
     }
   },
 );
 
-// ROUTE 2: Authenticate user using POST "/api/auth/login"
+// LOGIN
 router.post(
   "/login",
   [
@@ -62,7 +61,6 @@ router.post(
   ],
   async (req, res) => {
     let success = false;
-
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
       return res.status(400).json({ success, errors: errors.array() });
@@ -73,18 +71,12 @@ router.post(
     try {
       let user = await User.findOne({ email });
       if (!user) {
-        return res.status(400).json({
-          success,
-          error: "Please try to login with correct credentials",
-        });
+        return res.status(400).json({ success, error: "Invalid credentials" });
       }
 
-      const passwordCompare = await bcrypt.compare(password, user.password);
-      if (!passwordCompare) {
-        return res.status(400).json({
-          success,
-          error: "Please try to login with correct credentials",
-        });
+      const compare = await bcrypt.compare(password, user.password);
+      if (!compare) {
+        return res.status(400).json({ success, error: "Invalid credentials" });
       }
 
       const data = { user: { id: user.id } };
@@ -93,20 +85,19 @@ router.post(
       success = true;
       res.json({ success, authtoken });
     } catch (err) {
-      console.error("Internal Server Error:", err);
+      console.error("Error in /login:", err); // ✅ Debug
       res.status(500).json({ error: "Internal Server Error" });
     }
   },
 );
 
-// ROUTE 3: Get logged-in user detail
+// GET USER
 router.post("/getuser", fetchuser, async (req, res) => {
   try {
-    const userId = req.user.id;
-    const user = await User.findById(userId).select("-password");
-    res.send(user);
+    const user = await User.findById(req.user.id).select("-password");
+    res.json({ success: true, user });
   } catch (err) {
-    console.error("Internal Server Error:", err);
+    console.error("Error in /getuser:", err); // ✅ Debug
     res.status(500).json({ error: "Internal Server Error" });
   }
 });
